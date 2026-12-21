@@ -154,7 +154,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Enemy
   maxHP: 1
-  moveSpeed: 6
-  damageToTurret: 15
+  moveSpeed: 3.8
+  damageToTurret: 10
   scoreValue: 15
   isBoss: 0

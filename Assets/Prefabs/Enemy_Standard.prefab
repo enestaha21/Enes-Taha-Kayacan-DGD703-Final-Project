@@ -153,8 +153,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f826c55eaad75ee4bb6bc24daf9391df, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Enemy
-  maxHP: 2
-  moveSpeed: 3.5
+  maxHP: 1
+  moveSpeed: 2.2
   damageToTurret: 10
   scoreValue: 10
   isBoss: 0
