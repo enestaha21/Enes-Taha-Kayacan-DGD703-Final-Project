@@ -49,6 +49,7 @@ public class TurretController : MonoBehaviour
         {
             Instantiate(bulletPrefab, firePoint.position, firePoint.rotation);
             _fireTimer = fireRate;
+            if (AudioManager.Instance != null) AudioManager.Instance.PlayShoot();
         }
     }
 

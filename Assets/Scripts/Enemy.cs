@@ -42,6 +42,7 @@ public class Enemy : MonoBehaviour
         {
             GameManager.Instance.AddScore(scoreValue);
             if (isBoss) GameManager.Instance.OnBossDefeated();
+            if (AudioManager.Instance != null) AudioManager.Instance.PlayExplosion();
             Destroy(gameObject);
         }
     }

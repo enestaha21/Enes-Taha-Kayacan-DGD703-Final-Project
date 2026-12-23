@@ -20,6 +20,8 @@ public class ButtonPunch : MonoBehaviour
 
     private void PlayPunch()
     {
+        if (AudioManager.Instance != null) AudioManager.Instance.PlayButtonClick();
+
         transform.DOKill();
         transform.localScale = _originalScale;
         transform.DOPunchScale(Vector3.one * punchScale, duration, 6, 0.5f).SetUpdate(true);
