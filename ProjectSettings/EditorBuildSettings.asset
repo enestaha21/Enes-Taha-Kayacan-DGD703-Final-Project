@@ -7,12 +7,13 @@ EditorBuildSettings:
   m_Scenes:
   - enabled: 1
     path: Assets/Scenes/Splash.unity
-    guid: 0aa18eb87fecb7e4aa5371281b9d5ec1
+    guid: 374b1940a6f9b2a4aa6f86cd874c11f8
   - enabled: 1
     path: Assets/Scenes/MainMenu.unity
-    guid: 99c9720ab356a0642a771bea13969a05
+    guid: 82049bf9deaa01344b09f31865d1f1f8
   - enabled: 1
     path: Assets/Scenes/Game.unity
-    guid: e8f097980c991af4e857ad8ba6152a2f
+    guid: 38e1115b6be8b044aa144618054011ee
   m_configObjects:
+    com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

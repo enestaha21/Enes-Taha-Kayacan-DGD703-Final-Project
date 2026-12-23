@@ -1,63 +1,96 @@
 using UnityEngine;
 
+/// <summary>Persistent audio hub. Stores volume settings and plays every sound.</summary>
+[DefaultExecutionOrder(-100)]
 public class AudioManager : MonoBehaviour
 {
-    public static AudioManager Instance;
+    private const string MasterKey = "MasterVolume";
+    private const string SfxKey = "SFXVolume";
+    private const string MuteKey = "Muted";
 
-    [Header("Audio Source")]
-    public AudioSource sfxSource;
+    [Header("Sources")]
+    [SerializeField] private AudioSource sfxSource;
+    [SerializeField] private AudioSource musicSource;
 
-    [Header("Audio Clips")]
-    public AudioClip buttonClickClip;
-    public AudioClip shootClip;
-    public AudioClip explosionClip;
+    [Header("Clips (empty = generated in code)")]
+    [SerializeField] private AudioClip clickClip;
+    [SerializeField] private AudioClip shootClip;
+    [SerializeField] private AudioClip hitClip;
+    [SerializeField] private AudioClip explosionClip;
+    [SerializeField] private AudioClip musicClip;
+
+    [Header("Mix")]
+    [SerializeField, Range(0f, 1f)] private float shootLevel = 0.3f;
+    [SerializeField, Range(0f, 1f)] private float explosionLevel = 0.6f;
+
+    public static AudioManager Instance { get; private set; }
+
+    public float MasterVolume { get; private set; }
+    public float SfxVolume { get; private set; }
+    public bool IsMuted { get; private set; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetState()
+    {
+        Instance = null;
+    }
 
     private void Awake()
     {
-        if (Instance == null)
-        {
-            Instance = this;
-            DontDestroyOnLoad(gameObject);
-            LoadVolumes();
-        }
-        else
+        if (Instance != null && Instance != this)
         {
             Destroy(gameObject);
+            return;
         }
-    }
 
-    private void LoadVolumes()
-    {
-        float master = PlayerPrefs.GetFloat("MasterVolume", 1f);
-        float sfx = PlayerPrefs.GetFloat("SFXVolume", 1f);
-        SetMasterVolume(master);
-        SetSFXVolume(sfx);
+        Instance = this;
+        DontDestroyOnLoad(gameObject);
+
+        if (clickClip == null) clickClip = ProceduralAudio.CreateClick();
+        if (shootClip == null) shootClip = ProceduralAudio.CreateShoot();
+        if (hitClip == null) hitClip = ProceduralAudio.CreateHit();
+        if (explosionClip == null) explosionClip = ProceduralAudio.CreateExplosion();
+        if (musicClip == null) musicClip = ProceduralAudio.CreateAmbientLoop();
+
+        MasterVolume = PlayerPrefs.GetFloat(MasterKey, 0.8f);
+        SfxVolume = PlayerPrefs.GetFloat(SfxKey, 0.8f);
+        IsMuted = PlayerPrefs.GetInt(MuteKey, 0) == 1;
+        ApplyVolumes();
+
+        musicSource.clip = musicClip;
+        musicSource.loop = true;
+        musicSource.Play();
     }
 
     public void SetMasterVolume(float value)
     {
-        AudioListener.volume = value;
-        PlayerPrefs.SetFloat("MasterVolume", value);
+        MasterVolume = Mathf.Clamp01(value);
+        PlayerPrefs.SetFloat(MasterKey, MasterVolume);
+        ApplyVolumes();
     }
 
-    public void SetSFXVolume(float value)
+    public void SetSfxVolume(float value)
     {
-        if (sfxSource != null) sfxSource.volume = value;
-        PlayerPrefs.SetFloat("SFXVolume", value);
+        SfxVolume = Mathf.Clamp01(value);
+        PlayerPrefs.SetFloat(SfxKey, SfxVolume);
+        ApplyVolumes();
     }
 
-    public void PlayButtonClick()
+    public void SetMuted(bool muted)
     {
-        if (sfxSource && buttonClickClip) sfxSource.PlayOneShot(buttonClickClip);
+        IsMuted = muted;
+        PlayerPrefs.SetInt(MuteKey, muted ? 1 : 0);
+        ApplyVolumes();
     }
 
-    public void PlayShoot()
-    {
-        if (sfxSource && shootClip) sfxSource.PlayOneShot(shootClip);
-    }
+    public void PlayClick() => sfxSource.PlayOneShot(clickClip);
+    public void PlayShoot() => sfxSource.PlayOneShot(shootClip, shootLevel);
+    public void PlayHit() => sfxSource.PlayOneShot(hitClip);
+    public void PlayExplosion() => sfxSource.PlayOneShot(explosionClip, explosionLevel);
 
-    public void PlayExplosion()
+    private void ApplyVolumes()
     {
-        if (sfxSource && explosionClip) sfxSource.PlayOneShot(explosionClip);
+        AudioListener.volume = IsMuted ? 0f : MasterVolume;
+        sfxSource.volume = SfxVolume;
     }
 }

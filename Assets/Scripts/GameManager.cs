@@ -1,188 +1,149 @@
-using UnityEngine;
-using UnityEngine.UI;
-using UnityEngine.SceneManagement;
-using TMPro;
 using DG.Tweening;
+using UnityEngine;
+using UnityEngine.InputSystem;
 
+/// <summary>Owns the game state, score, pause flow and end of the match.</summary>
+[DefaultExecutionOrder(-50)]
 public class GameManager : MonoBehaviour
 {
-    public static GameManager Instance;
+    private const float ResultDelay = 0.8f;
 
-    [Header("Enemy Prefabs")]
-    public GameObject standardBotPrefab;
-    public GameObject fastBotPrefab;
-    public GameObject heavyBotPrefab;
-    public GameObject bossPrefab;
-    public float spawnRadius = 16f;
+    [SerializeField] private WaveSpawner waveSpawner;
+    [SerializeField] private TurretHealth turretHealth;
+    [SerializeField] private HudController hud;
+    [SerializeField] private UIPanel pausePanel;
+    [SerializeField] private SettingsPanel settingsPanel;
+    [SerializeField] private GameOverPanel gameOverPanel;
 
-    [Header("HUD UI")]
-    public TMP_Text scoreText;
-    public TMP_Text waveText;
-    public TMP_Text timerText;
-    public Image turretHPFill;
-    public RectTransform turretHPBarRect;
-    public GameObject bossHPPanel;
-    public Image bossHPFill;
+    public static GameManager Instance { get; private set; }
 
-    [Header("Panels")]
-    public GameObject pausePanel;
-    public GameObject gameOverPanel;
-    public TMP_Text resultTitleText;
-    public TMP_Text finalScoreText;
-
-    public bool IsGameOver { get; private set; }
-    public bool IsPaused { get; private set; }
-
-    private int _score;
-    private int _currentWave = 1;
-    private float _waveTimer = 15f;
-    private float _spawnTimer;
-    private bool _bossSpawned;
+    public GameState State { get; private set; }
+    public int Score { get; private set; }
 
     private void Awake()
     {
         Instance = this;
         Time.timeScale = 1f;
+        State = GameState.Playing;
+    }
+
+    private void OnEnable()
+    {
+        waveSpawner.EnemyKilled += OnEnemyKilled;
+        waveSpawner.BossDefeated += OnBossDefeated;
+        turretHealth.Damaged += hud.DamageTurretHealth;
+        turretHealth.Died += OnTurretDied;
+        settingsPanel.Closed += OnSettingsClosed;
+    }
+
+    private void OnDisable()
+    {
+        waveSpawner.EnemyKilled -= OnEnemyKilled;
+        waveSpawner.BossDefeated -= OnBossDefeated;
+        turretHealth.Damaged -= hud.DamageTurretHealth;
+        turretHealth.Died -= OnTurretDied;
+        settingsPanel.Closed -= OnSettingsClosed;
     }
 
     private void Start()
     {
-        if (pausePanel) pausePanel.SetActive(false);
-        if (gameOverPanel) gameOverPanel.SetActive(false);
-        if (bossHPPanel) bossHPPanel.SetActive(false);
-        UpdateWaveUI();
+        hud.ShowTurretHealth(turretHealth.CurrentHealth, turretHealth.MaxHealth);
     }
 
     private void Update()
     {
-        if (Input.GetKeyDown(KeyCode.Escape) && !IsGameOver)
-            TogglePause();
+        if (Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
 
-        if (IsGameOver || IsPaused) return;
-
-        // Dalga sayacı
-        if (_waveTimer > 0f)
-        {
-            _waveTimer -= Time.deltaTime;
-            timerText.text = $"00:{Mathf.CeilToInt(Mathf.Max(0, _waveTimer)):00}";
-
-            _spawnTimer -= Time.deltaTime;
-            if (_spawnTimer <= 0f)
-            {
-                SpawnWaveEnemy();
-                _spawnTimer = _currentWave == 1 ? 1.5f : (_currentWave == 2 ? 1.1f : 0.9f);
-            }
-        }
-        else
-        {
-            NextWave();
-        }
+        if (settingsPanel.IsOpen) settingsPanel.Close();
+        else TogglePause();
     }
 
-    private void SpawnWaveEnemy()
+    private void OnDestroy()
     {
-        GameObject prefab = standardBotPrefab;
-        float r = Random.value;
-
-        if (_currentWave == 2 && r > 0.5f) prefab = fastBotPrefab;
-        else if (_currentWave == 3)
-        {
-            if (r > 0.65f) prefab = heavyBotPrefab;
-            else if (r > 0.35f) prefab = fastBotPrefab;
-        }
-
-        Vector2 circle = Random.insideUnitCircle.normalized * spawnRadius;
-        Vector3 spawnPos = new Vector3(circle.x, 0.5f, circle.y);
-        Instantiate(prefab, spawnPos, Quaternion.identity);
+        Time.timeScale = 1f;
+        if (Instance == this) Instance = null;
     }
-
-    private void NextWave()
-    {
-        if (_currentWave == 1)
-        {
-            _currentWave = 2;
-            _waveTimer = 20f;
-            UpdateWaveUI();
-        }
-        else if (_currentWave == 2)
-        {
-            _currentWave = 3;
-            _waveTimer = 30f;
-            UpdateWaveUI();
-        }
-        else if (_currentWave == 3 && !_bossSpawned)
-        {
-            _bossSpawned = true;
-            timerText.text = "BOSS!";
-            if (bossHPPanel) bossHPPanel.SetActive(true);
-            Instantiate(bossPrefab, new Vector3(0f, 1f, spawnRadius), Quaternion.identity);
-        }
-    }
-
-    public void AddScore(int amount)
-    {
-        _score += amount;
-        scoreText.text = $"SCORE: {_score:0000}";
-        scoreText.transform.DOKill();
-        scoreText.transform.localScale = Vector3.one;
-        scoreText.transform.DOPunchScale(Vector3.one * 0.25f, 0.2f);
-    }
-
-    private void UpdateWaveUI()
-    {
-        waveText.text = $"WAVE {_currentWave}/3";
-        waveText.transform.DOKill();
-        waveText.transform.localScale = Vector3.one;
-        waveText.transform.DOPunchScale(Vector3.one * 0.3f, 0.3f);
-    }
-
-    public void UpdateTurretHP(int current, int max)
-    {
-        if (turretHPFill) turretHPFill.fillAmount = (float)current / max;
-    }
-
-    public void ShakeHPBar()
-    {
-        if (turretHPBarRect) turretHPBarRect.DOShakeAnchorPos(0.25f, 10f);
-    }
-
-    public void UpdateBossHP(int current, int max)
-    {
-        if (bossHPFill) bossHPFill.fillAmount = Mathf.Max(0, (float)current / max);
-    }
-
-    public void OnBossDefeated() => EndGame(true);
 
     public void TogglePause()
     {
-        IsPaused = !IsPaused;
-        Time.timeScale = IsPaused ? 0f : 1f;
-        if (pausePanel) pausePanel.SetActive(IsPaused);
+        if (State == GameState.Playing) Pause();
+        else if (State == GameState.Paused) Resume();
     }
 
-    public void EndGame(bool victory)
+    public void Pause()
     {
-        IsGameOver = true;
+        if (State != GameState.Playing || SceneLoader.IsLoading) return;
+
+        State = GameState.Paused;
         Time.timeScale = 0f;
-        if (gameOverPanel)
-        {
-            gameOverPanel.SetActive(true);
-            gameOverPanel.transform.localScale = Vector3.zero;
-            gameOverPanel.transform.DOScale(Vector3.one, 0.35f).SetEase(Ease.OutBack).SetUpdate(true);
-        }
-        if (resultTitleText) resultTitleText.text = victory ? "VICTORY" : "DEFEAT";
-        if (finalScoreText) finalScoreText.text = $"FINAL SCORE: {_score}";
+        hud.SetPauseButtonEnabled(false);
+        pausePanel.Open();
     }
 
-    public void RestartGame()
+    public void Resume()
     {
+        if (State != GameState.Paused || SceneLoader.IsLoading) return;
+
+        State = GameState.Playing;
         Time.timeScale = 1f;
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        hud.SetPauseButtonEnabled(true);
+        pausePanel.Close();
+    }
+
+    public void OpenSettings()
+    {
+        if (State != GameState.Paused || SceneLoader.IsLoading) return;
+
+        pausePanel.SetInteractable(false);
+        settingsPanel.Open();
+    }
+
+    public void Restart()
+    {
+        SceneLoader.Load(SceneLoader.Game);
     }
 
     public void GoToMainMenu()
     {
-        Time.timeScale = 1f;
-        SceneManager.LoadScene("MainMenu");
+        SceneLoader.Load(SceneLoader.MainMenu);
+    }
+
+    private void OnSettingsClosed()
+    {
+        if (pausePanel.IsOpen) pausePanel.SetInteractable(true);
+    }
+
+    private void OnEnemyKilled(Enemy enemy)
+    {
+        Score += enemy.ScoreValue;
+        hud.SetScore(Score);
+    }
+
+    private void OnBossDefeated()
+    {
+        EndGame(true);
+    }
+
+    private void OnTurretDied()
+    {
+        EndGame(false);
+    }
+
+    private void EndGame(bool victory)
+    {
+        if (State == GameState.Ended) return;
+
+        State = GameState.Ended;
+        waveSpawner.StopSpawning();
+        if (victory) waveSpawner.ClearEnemies();
+        hud.ShowBossBar(false);
+        hud.SetPauseButtonEnabled(false);
+
+        // Let the last explosion play before freezing the scene.
+        DOVirtual.DelayedCall(ResultDelay, () =>
+        {
+            Time.timeScale = 0f;
+            gameOverPanel.Show(victory, Score);
+        }, ignoreTimeScale: true).SetLink(gameObject);
     }
 }

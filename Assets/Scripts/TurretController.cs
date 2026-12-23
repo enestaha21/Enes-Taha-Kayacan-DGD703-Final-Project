@@ -1,65 +1,55 @@
-using DG.Tweening.Core.Easing;
+using DG.Tweening;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
+/// <summary>Rotates the turret head toward the cursor and fires.</summary>
 public class TurretController : MonoBehaviour
 {
-    [Header("Combat")]
-    public GameObject bulletPrefab;
-    public Transform firePoint;
-    public float fireRate = 0.25f;
+    [SerializeField] private Camera aimCamera;
+    [SerializeField] private Transform head;
+    [SerializeField] private Transform barrel;
+    [SerializeField] private Transform muzzle;
+    [SerializeField] private Projectile projectilePrefab;
+    [SerializeField] private float turnSpeed = 900f;
+    [SerializeField] private float fireInterval = 0.17f;
+    [Tooltip("Off = hold Left Click to fire.")]
+    [SerializeField] private bool autoFire = true;
 
-    [Header("Health")]
-    public int maxHP = 100;
-    private int _currentHP;
-    private float _fireTimer;
-    private Camera _mainCam;
-
-    private void Start()
-    {
-        _mainCam = Camera.main;
-        _currentHP = maxHP;
-        GameManager.Instance.UpdateTurretHP(_currentHP, maxHP);
-    }
+    private float nextShotTime;
 
     private void Update()
     {
-        if (GameManager.Instance.IsGameOver || GameManager.Instance.IsPaused) return;
+        if (GameManager.Instance.State != GameState.Playing || Mouse.current == null) return;
 
-        AimAtMouse();
-        AutoFire();
+        AimAtCursor();
+
+        bool wantsToFire = autoFire || Mouse.current.leftButton.isPressed;
+        if (wantsToFire && Time.time >= nextShotTime) Fire();
     }
 
-    private void AimAtMouse()
+    private void AimAtCursor()
     {
-        Ray ray = _mainCam.ScreenPointToRay(Input.mousePosition);
-        Plane groundPlane = new Plane(Vector3.up, Vector3.zero);
+        // The plane sits at muzzle height so shots pass exactly under the cursor.
+        Plane aimPlane = new Plane(Vector3.up, muzzle.position);
+        Ray ray = aimCamera.ScreenPointToRay(Mouse.current.position.ReadValue());
+        if (!aimPlane.Raycast(ray, out float distance)) return;
 
-        if (groundPlane.Raycast(ray, out float distance))
-        {
-            Vector3 hitPoint = ray.GetPoint(distance);
-            Vector3 lookPos = new Vector3(hitPoint.x, transform.position.y, hitPoint.z);
-            transform.LookAt(lookPos);
-        }
+        Vector3 direction = ray.GetPoint(distance) - head.position;
+        direction.y = 0f;
+        if (direction.sqrMagnitude < 0.05f) return;
+
+        Quaternion targetRotation = Quaternion.LookRotation(direction);
+        head.rotation = Quaternion.RotateTowards(head.rotation, targetRotation, turnSpeed * Time.deltaTime);
     }
 
-    private void AutoFire()
+    private void Fire()
     {
-        _fireTimer -= Time.deltaTime;
-        if (_fireTimer <= 0f)
-        {
-            Instantiate(bulletPrefab, firePoint.position, firePoint.rotation);
-            _fireTimer = fireRate;
-            if (AudioManager.Instance != null) AudioManager.Instance.PlayShoot();
-        }
-    }
+        nextShotTime = Time.time + fireInterval;
+        Instantiate(projectilePrefab, muzzle.position, muzzle.rotation);
 
-    public void TakeDamage(int amount)
-    {
-        _currentHP = Mathf.Max(0, _currentHP - amount);
-        GameManager.Instance.UpdateTurretHP(_currentHP, maxHP);
-        GameManager.Instance.ShakeHPBar();
+        barrel.DOKill(true);
+        barrel.DOPunchPosition(Vector3.back * 0.2f, 0.12f, 4).SetLink(gameObject);
 
-        if (_currentHP <= 0)
-            GameManager.Instance.EndGame(false);
+        if (AudioManager.Instance != null) AudioManager.Instance.PlayShoot();
     }
 }
