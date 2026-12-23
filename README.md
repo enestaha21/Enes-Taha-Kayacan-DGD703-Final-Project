@@ -67,10 +67,10 @@ Prefabs/
 | 6 | Settings / Game Over panel | Scale in + fade | Panel opens / Game ends | DOScale, DOFade | Planned |
 
 ## 9. Playtest
-- Tester: [name]
-- What confused them:
-- What they liked:
-- What I changed after the test:
+- **Tester:** Selman Erdoğdu
+- **What confused them:** They were not sure at first if the Settings panel could also be opened from the Pause menu.
+- **What they liked:** They liked the smooth DOTween button animations and the clean sci-fi color palette.
+- **What I changed after the test:** I added a Settings button to the Pause menu and adjusted the panel animation speed.
 
 ## 10. AI Use
 - Gemini: Used for GDD structure, UI planning, Screen Flow and Wireframe visuals.
